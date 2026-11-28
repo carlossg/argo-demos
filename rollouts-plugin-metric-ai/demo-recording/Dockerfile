@@ -25,10 +25,10 @@ RUN ARCH="${TARGETARCH:-amd64}" \
   && chmod +x /usr/local/bin/kubectl-argo-rollouts
 
 WORKDIR /workspace
-COPY --chown=pwuser:pwuser package.json ./
-RUN bun install && chown -R pwuser:pwuser /workspace
-COPY --chown=pwuser:pwuser . .
+COPY --chown=1001:1001 package.json ./
+RUN bun install && chown -R 1001:1001 /workspace
+COPY --chown=1001:1001 . .
 
-USER pwuser
+USER 1001
 ENTRYPOINT ["bun", "run"]
 CMD ["record-demo.ts"]

@@ -6,12 +6,35 @@ import { basename } from "node:path";
 
 export async function getAccessToken(): Promise<string> {
 	if (process.env.GCS_ACCESS_TOKEN) return process.env.GCS_ACCESS_TOKEN;
-	const res = await fetch("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", {
-		headers: { "Metadata-Flavor": "Google" },
-		signal: AbortSignal.timeout(5_000),
-	});
-	if (!res.ok) {
-		throw new Error(`Failed to fetch GCP metadata token (${res.status}): ${await res.text()}`);
+	const url = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
+	const maxAttempts = 5;
+	let res: Response | undefined;
+	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+		try {
+			res = await fetch(url, {
+				headers: { "Metadata-Flavor": "Google" },
+				signal: AbortSignal.timeout(5_000),
+			});
+			if (res.ok) break;
+			const isTransient = res.status === 429 || res.status >= 500;
+			if (!isTransient || attempt === maxAttempts) {
+				throw new Error(`Failed to fetch GCP metadata token (${res.status}): ${await res.text()}`);
+			}
+			const delayMs = 1000 * 2 ** (attempt - 1);
+			console.warn(`  GCP metadata token returned ${res.status}, retrying in ${delayMs}ms (attempt ${attempt}/${maxAttempts})`);
+			await Bun.sleep(delayMs);
+		} catch (err) {
+			if (err instanceof Error && err.message.startsWith("Failed to fetch GCP metadata token (")) {
+				throw err;
+			}
+			if (attempt === maxAttempts) throw err;
+			const delayMs = 1000 * 2 ** (attempt - 1);
+			console.warn(`  GCP metadata token request error, retrying in ${delayMs}ms (attempt ${attempt}/${maxAttempts}): ${err}`);
+			await Bun.sleep(delayMs);
+		}
+	}
+	if (!res || !res.ok) {
+		throw new Error(`Failed to fetch GCP metadata token (${res?.status ?? "unknown"})`);
 	}
 	const data = (await res.json()) as { access_token?: string };
 	if (!data.access_token) throw new Error("Metadata token response missing access_token");
