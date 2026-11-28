@@ -395,6 +395,15 @@ function install_kubernetes_agent_antigravity() {
 		--from-literal=GITHUB_TOKEN="${github_token}" \
 		--dry-run=client -o yaml | kubectl apply -f -
 
+	if ! kubectl get secret remediation-agent-secret -n argo-rollouts >/dev/null 2>&1; then
+		local remediation_token
+		remediation_token="$(openssl rand -hex 32)"
+		kubectl create secret generic remediation-agent-secret \
+			--namespace=argo-rollouts \
+			--from-literal=REMEDIATION_AGENT_TOKEN="${remediation_token}" \
+			--dry-run=client -o yaml | kubectl apply -f -
+	fi
+
 	if [ -d "${local_path}" ]; then
 		echo "Installing Kubernetes Agents from local path"
 		kubectl apply -n argo-rollouts -k "${local_path}/k8s"
@@ -405,8 +414,6 @@ function install_kubernetes_agent_antigravity() {
 		kubectl apply -n argo-rollouts -k $repo/k8s
 		popd >/dev/null
 	fi
-
-	install_remediation_agent "${GEMINI_API_KEY:-}" "${github_token}"
 }
 
 function install_remediation_agent() {
@@ -430,10 +437,11 @@ function install_remediation_agent() {
 
 function uninstall_kubernetes_agent_antigravity() {
 	echo "Uninstalling Kubernetes Agent (antigravity)"
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-events
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-log-proxy
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-metrics
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-orchestrator
+	kubectl delete -n argo-rollouts deploy/kubernetes-agent-events --ignore-not-found
+	kubectl delete -n argo-rollouts deploy/kubernetes-agent-log-proxy --ignore-not-found
+	kubectl delete -n argo-rollouts deploy/kubernetes-agent-metrics --ignore-not-found
+	kubectl delete -n argo-rollouts deploy/kubernetes-agent-orchestrator --ignore-not-found
+	kubectl delete -n argo-rollouts deploy/kubernetes-agent-remediation --ignore-not-found
 }
 
 function install_kubernetes_agent_kdubois() {
