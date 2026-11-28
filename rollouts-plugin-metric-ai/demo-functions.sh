@@ -395,7 +395,9 @@ function install_kubernetes_agent_antigravity() {
 		--from-literal=GITHUB_TOKEN="${github_token}" \
 		--dry-run=client -o yaml | kubectl apply -f -
 
-	if ! kubectl get secret remediation-agent-secret -n argo-rollouts >/dev/null 2>&1; then
+	local existing_remediation_secret
+	existing_remediation_secret="$(kubectl get secret remediation-agent-secret -n argo-rollouts --ignore-not-found -o name)" || return $?
+	if [ -z "${existing_remediation_secret}" ]; then
 		local remediation_token
 		remediation_token="$(openssl rand -hex 32)"
 		kubectl create secret generic remediation-agent-secret \
