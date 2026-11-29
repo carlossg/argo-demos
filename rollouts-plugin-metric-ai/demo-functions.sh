@@ -395,6 +395,34 @@ function install_kubernetes_agent_antigravity() {
 		--from-literal=GITHUB_TOKEN="${github_token}" \
 		--dry-run=client -o yaml | kubectl apply -f -
 
+	local existing_remediation_secret
+	existing_remediation_secret="$(kubectl get secret remediation-agent-secret -n argo-rollouts --ignore-not-found -o name)" || return $?
+	if [ -z "${existing_remediation_secret}" ]; then
+		local remediation_token
+		remediation_token="$(openssl rand -hex 32)" || return $?
+		if [ -z "${remediation_token}" ]; then
+			echo "Error: failed to generate REMEDIATION_AGENT_TOKEN" >&2
+			return 1
+		fi
+		kubectl create -f - <<-EOF || return $?
+		apiVersion: v1
+		kind: Secret
+		metadata:
+		  name: remediation-agent-secret
+		  namespace: argo-rollouts
+		type: Opaque
+		stringData:
+		  REMEDIATION_AGENT_TOKEN: "${remediation_token}"
+		EOF
+	else
+		local existing_token
+		existing_token="$(kubectl get secret remediation-agent-secret -n argo-rollouts -o jsonpath='{.data.REMEDIATION_AGENT_TOKEN}')" || return $?
+		if [ -z "${existing_token}" ]; then
+			echo "Error: secret/remediation-agent-secret exists in argo-rollouts without REMEDIATION_AGENT_TOKEN" >&2
+			return 1
+		fi
+	fi
+
 	if [ -d "${local_path}" ]; then
 		echo "Installing Kubernetes Agents from local path"
 		kubectl apply -n argo-rollouts -k "${local_path}/k8s"
@@ -405,35 +433,17 @@ function install_kubernetes_agent_antigravity() {
 		kubectl apply -n argo-rollouts -k $repo/k8s
 		popd >/dev/null
 	fi
-
-	install_remediation_agent "${GEMINI_API_KEY:-}" "${github_token}"
-}
-
-function install_remediation_agent() {
-	local gemini_key="${1:-}"
-	local github_token="${2:-}"
-	echo "Installing kdubois/remediation-agent..."
-	kubectl apply -k "https://github.com/kdubois/remediation-agent/deployment?ref=main"
-
-	for ns in remediation-system remediation; do
-		kubectl create secret generic remediation-agent \
-			--namespace="${ns}" \
-			--from-literal=github_token="${github_token}" \
-			--from-literal=llm_api_key="${gemini_key}" \
-			--dry-run=client -o yaml | kubectl apply -f -
-	done
-
-	kubectl patch configmap remediation-agent-config -n remediation-system --type=merge -p '{"data":{"REMEDIATION_ALLOWED_REPOS":"https://github.com/carlossg/argo-rollouts-aiops-dashboard","REMEDIATION_SANDBOX_MODEL":"gemini-4-neon","REMEDIATION_SANDBOX_LLM_BASE_URL":"https://generativelanguage.googleapis.com/v1beta/openai/","REMEDIATION_SANDBOX_RUNTIME_CLASS":"gvisor"}}'
-	kubectl set image deployment/remediation-agent agent=ghcr.io/carlossg/remediation-agent:main -n remediation-system
-	kubectl rollout status deployment/remediation-agent -n remediation-system --timeout=180s
 }
 
 function uninstall_kubernetes_agent_antigravity() {
 	echo "Uninstalling Kubernetes Agent (antigravity)"
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-events
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-log-proxy
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-metrics
-	kubectl delete -n argo-rollouts deploy/kubernetes-agent-orchestrator
+	# Preserve argo-rollouts-secret / remediation-agent-secret across reinstalls.
+	kubectl delete -n argo-rollouts --ignore-not-found \
+		deploy/kubernetes-agent-events \
+		deploy/kubernetes-agent-log-proxy \
+		deploy/kubernetes-agent-metrics \
+		deploy/kubernetes-agent-orchestrator \
+		deploy/kubernetes-agent-remediation
 }
 
 function install_kubernetes_agent_kdubois() {
