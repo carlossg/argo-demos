@@ -140,7 +140,8 @@ fi
 # kubectl argo rollouts set image canary-demo "*=argoproj/rollouts-demo:bad-red"
 # kubectl argo rollouts set image canary-demo "*=argoproj/rollouts-demo:slow-yellow"
 
-# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v1.stable@sha256:2d12930f365812a6b1517d35b12343def51cbcbec29575369dd28c4a14a32b93" -n quarkus-demo
-# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v2.nullpointer@sha256:8a2d9be0071471d4a6366129aa15bf4bce760e0620cb63074bec7b49971aa018" -n quarkus-demo
-# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v3.memoryleak@sha256:606babfc5a6c391027d5c3c30d2846eacebfb4ecec87c40ceb0ed28ec022d307" -n quarkus-demo
+# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v1.stable@sha256:f4507e07c88dfe2ad802a87f655184f89dc03a660b5c347c476be117cc5c8739" -n quarkus-demo
+# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v2.nullpointer@sha256:b1540272db39457c878cd41d777b2e2a7f5861082e8cb02ca67f82c3a417d6cf" -n quarkus-demo
+# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v3.memoryleak@sha256:238770ac02c6b90f1863996bcabb66633e1a2289440c6beca5ffddabd99b12b1" -n quarkus-demo
+# kubectl argo rollouts set image quarkus-demo "*=ghcr.io/kdubois/argo-rollouts-quarkus-demo:v4.latency@sha256:21665a8e4eca8c98e95a15ccd29cb877dad0e135269513002df523dabd82e6cd" -n quarkus-demo
 
