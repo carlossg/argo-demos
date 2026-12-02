@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.65.1-noble
+FROM mcr.microsoft.com/playwright:v1.65.2-noble
 
 ARG TARGETARCH
 ARG KUBECTL_VERSION=v1.32.3
