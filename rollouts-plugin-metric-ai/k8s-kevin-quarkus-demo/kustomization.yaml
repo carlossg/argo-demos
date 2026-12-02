@@ -4,7 +4,7 @@ kind: Kustomization
 namespace: quarkus-demo
 
 resources:
-  - github.com/carlossg/progressive-delivery/workloads/quarkus-rollouts-demo/base?ref=main
+  - github.com/kdubois/progressive-delivery/workloads/quarkus-rollouts-demo/base?ref=main
   - ingress.yaml
   - backendconfig.yaml
 
@@ -51,22 +51,18 @@ patches:
         name: quarkus-demo
         namespace: quarkus-demo
 
-  # RBAC for the argoproj-labs/openshift trafficRouting plugin, which this
-  # cluster's Argo Rollouts controller doesn't have registered - drop it
-  - patch: |-
-      $patch: delete
-      apiVersion: rbac.authorization.k8s.io/v1
-      kind: Role
-      metadata:
-        name: argo-rollouts-plugin
-        namespace: quarkus-demo
-  - patch: |-
-      $patch: delete
-      apiVersion: rbac.authorization.k8s.io/v1
+  # Upstream's base binds the rollout-pause Role to kubernetes-agent in
+  # openshift-gitops; rebind it to the GKE orchestrator ServiceAccount.
+  - target:
       kind: RoleBinding
-      metadata:
-        name: argo-rollouts-plugin
-        namespace: quarkus-demo
+      name: kubernetes-agent-rollout-pause-binding
+    patch: |-
+      - op: replace
+        path: /subjects/0/name
+        value: kubernetes-orchestrator-sa
+      - op: replace
+        path: /subjects/0/namespace
+        value: argo-rollouts
 
   # Drop trafficRouting.plugins.argoproj-labs/openshift - falls back to plain
   # canary weights + services, same as this repo's own canary-demo rollout
@@ -88,7 +84,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/image
-        value: ghcr.io/kdubois/argo-rollouts-quarkus-demo:v1.stable@sha256:2d12930f365812a6b1517d35b12343def51cbcbec29575369dd28c4a14a32b93
+        value: ghcr.io/kdubois/argo-rollouts-quarkus-demo:v1.stable@sha256:f4507e07c88dfe2ad802a87f655184f89dc03a660b5c347c476be117cc5c8739
 
   # Without this, the app falls back to its baked-in default
   # (http://kubernetes-agent.openshift-gitops.svc.cluster.local:8080), a
